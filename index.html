@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI前提・メモリ棚卸し統合ツール v2</title>
+<title>AI前提・メモリ棚卸し統合ツール v3</title>
 <style>
 :root{--bg:#f3f5f8;--s:#fff;--b:#d5dde6;--t:#1b2433;--m:#5f6d80;--p:#1f5fd6;--keep:#0f9d6e;--update:#2f6fe0;--delete:#d83b3b;--add:#8f46d6}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1420;--s:#18212f;--b:#2f3b4e;--t:#e4e9f1;--m:#93a0b4}}
@@ -36,23 +36,18 @@ button.p,button.on{background:var(--p);border-color:var(--p);color:#fff}
 </style></head><body><div class="w">
 
 <header class="c hd">
- <div><h1>AI前提・メモリ棚卸し統合ツール v2</h1>
- <p class="m" style="margin:0">棚卸し → 分割 → 仕分け → 反映指示／確定版の出力。作業内容は自動保存されます。</p></div>
+ <div><h1>AI前提・メモリ棚卸し統合ツール v3</h1>
+ <p class="m" style="margin:0">棚卸し → 取り込み → 仕分け（追加はAIインタビューも可）→ 反映指示／確定版。作業内容は自動保存されます。</p></div>
  <div class="r" style="margin:0"><span id="badges" class="r" style="margin:0"></span>
  <button id="undoBtn">元に戻す</button><button id="expBtn">JSON保存</button>
  <button id="impBtn">JSON読込</button><input type="file" id="impFile" accept=".json" hidden></div>
 </header>
 
 <section class="c">
- <h2>STEP 1　AIに渡すプロンプト</h2>
- <p class="m">1-A で現状を棚卸し、1-B で浅い出力を深掘り、1-C で足りない前提をAIからインタビューさせます。</p>
- <div class="r" style="margin:0 0 8px">
-  <button class="pt on" data-pt="audit">1-A 初回棚卸し</button>
-  <button class="pt" data-pt="upgrade">1-B 深掘り</button>
-  <button class="pt" data-pt="interview">1-C 不足前提のインタビュー</button></div>
- <div id="upW" hidden><label class="m">1-B：AIの初回出力を貼り付けると末尾に自動連結されます</label><textarea id="upIn" style="min-height:90px"></textarea></div>
+ <h2>STEP 1　棚卸しプロンプト</h2>
+ <p class="m">コピーして、棚卸ししたいAIに送ります。結果が浅い（「〜など」が多い）ときは、同じチャットに追加依頼文を送ってください。</p>
  <textarea id="p1" readonly></textarea>
- <div class="r"><button class="p" id="cp1">コピー</button><button id="dl1">.txt保存</button></div>
+ <div class="r"><button class="p" id="cp1">プロンプトをコピー</button><button id="cpDeep">浅いとき用の追加依頼文をコピー</button></div>
 </section>
 
 <section class="c">
@@ -72,6 +67,14 @@ button.p,button.on{background:var(--p);border-color:var(--p);color:#fff}
  <div id="bulk" class="r" style="margin:0 0 6px"><input id="q" placeholder="カテゴリ・本文・メモで絞り込み" style="flex:1 1 240px;max-width:360px">
   <button data-bulk="keep">表示中を維持へ</button><button data-bulk="update">更新へ</button><button data-bulk="delete">削除へ</button></div>
  <div id="addForm" hidden>
+  <div class="c" style="background:var(--bg);margin-bottom:10px">
+   <b>足りない前提をAIから引き出す</b>
+   <p class="m">プロンプトをAIに送って質問に答え、「終了」と伝えて出た追加候補一覧を下に貼ると、複数項目をまとめて登録します。</p>
+   <div class="r" style="margin:0 0 6px"><button id="ivBtn">インタビュー用プロンプトをコピー</button></div>
+   <textarea id="bulkIn" style="min-height:90px" placeholder="AIの追加候補一覧（## 見出し＋箇条書き）を貼り付け"></textarea>
+   <div class="r"><button class="p" id="bulkBtn">一括登録</button></div>
+  </div>
+  <b>1件ずつ追加</b>
   <div class="g"><div><label class="m">カテゴリ</label><select id="aCat"></select></div>
   <div><label class="m">追加理由</label><input id="aWhy" placeholder="例：新PCへ移行したため"></div></div>
   <textarea id="aTxt" class="s" placeholder="事実ベースで具体的に（1項目＝1事実）"></textarea>
@@ -106,8 +109,9 @@ const AUDIT=`あなたが現在保持・参照している私のメモリ、カ�
 【出力ルール】
 - 実際に保持している情報のみ記載。推測・創作は禁止。不明な点は「不明」と書く。
 - 「〜など」「〜関連」等の曖昧表現を避け、具体的なツール名・バージョン・条件・制約・例外まで書く。
+- 根拠のある前提・訂正・NG事項の漏れは補う。根拠がないものは追加しない。
 - 該当なしのカテゴリは「（該当なし）」。
-- 古い・一時的・矛盾の可能性がある項目は行末に [要確認]、不要と思われる項目は [削除候補] を付け、理由を添える。
+- 古い・一時的・矛盾・重複の可能性がある項目は行末に [要確認]、不要と思われる項目は [削除候補] を付け、理由を添える。
 - APIキー・パスワード等の秘匿情報は伏せ字にする。
 - この時点ではメモリを変更・削除せず、一覧出力のみ行う。
 
@@ -115,17 +119,7 @@ ${FMT}
 
 【対象カテゴリ】
 ${CATS.join('\n')}`;
-const UP=`先ほどの棚卸し結果は粒度・具体性・網羅性が不足しています。以下の結果を再出力してください。
-
-【要件】
-1. 「〜など」等の曖昧表現を、具体的なツール名・仕様・条件・例外に展開する。
-2. 保持している根拠がある前提・訂正・NG事項の漏れだけを補う。根拠がないものは推測で追加せず「不明」と明記する。
-3. 古い・矛盾・重複・一時的な記録を [要確認] または [削除候補] として理由付きで示す。
-4. 維持／更新／削除の判断にそのまま使える、事実ベースの箇条書きにする。
-
-${FMT}
-
-【対象の棚卸し結果】`;
+const DEEPEN=`先ほどの棚卸しは粒度が不足しています。「〜など」等の曖昧表現を具体的なツール名・仕様・条件・例外に展開し、保持の根拠がある漏れのみ補ってください（根拠がないものは推測せず「不明」）。古い・矛盾・重複は [要確認]／[削除候補] として理由付きで示し、同じ出力形式（## 見出し、1行1事実）で再出力してください。`;
 const IV=`私のAI活用の前提を充実させたいので、あなたがインタビュアーになってください。
 
 1. すでに保持している情報は質問せず、不足している点だけを1回に3問まで質問する。
@@ -247,20 +241,17 @@ function renderOut(){
 }
 
 /* ---- STEP1 ---- */
-function renderS1(){
- $$('.pt').forEach(b=>b.classList.toggle('on',b.dataset.pt===S.pt));$('#upW').hidden=S.pt!=='upgrade';
- const t=$('#upIn').value.trim();
- $('#p1').value=S.pt==='audit'?AUDIT:S.pt==='interview'?IV:UP+'\n'+(t||'（ここにAIの初回出力を貼り付け）');
-}
+function renderS1(){$('#p1').value=AUDIT}
+async function ct(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{toast('コピーに失敗しました。手動で選択してください')}}
 async function copy(ta,msg){try{await navigator.clipboard.writeText(ta.value)}catch{ta.select();document.execCommand('copy')}toast(msg)}
 function dl(txt,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast(name+' を保存')}
 const day=()=>new Date().toISOString().slice(0,10);
 
 /* ---- イベント ---- */
-$$('.pt').forEach(b=>b.onclick=()=>{S.pt=b.dataset.pt;renderS1()});
-$('#upIn').oninput=renderS1;
 $('#cp1').onclick=()=>copy($('#p1'),'プロンプトをコピーしました');
-$('#dl1').onclick=()=>dl($('#p1').value,`step1_${S.pt}_${day()}.txt`);
+$('#cpDeep').onclick=()=>ct(DEEPEN,'追加依頼文をコピーしました');
+$('#ivBtn').onclick=()=>ct(IV,'インタビュー用プロンプトをコピーしました');
+$('#bulkBtn').onclick=()=>{const r=$('#bulkIn').value;if(!r.trim())return toast('追加候補一覧を貼り付けてください');const n=parse(r,'bullet','keep');if(!n.length)return toast('項目を検出できませんでした');snap();n.forEach(i=>{i.status='add'});S.items.push(...n);$('#bulkIn').value='';renderAll();toast(n.length+'件を追加リストへ登録しました')};
 $('#parseBtn').onclick=doParse;
 $('#clrBtn').onclick=()=>{if(!confirm('入力と仕分け結果をすべて消去します。よろしいですか？（「元に戻す」で復元可）'))return;snap();S.items=[];$('#raw').value='';renderAll()};
 $('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#raw').value=r.result;doParse()};r.readAsText(f,'UTF-8')};
