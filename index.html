@@ -1,1065 +1,293 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI前提・メモリ棚卸し＆アップデート統合ツール</title>
-  <style>
-    :root {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --border: #d8e0e8;
-      --text: #1e293b;
-      --muted: #64748b;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --keep-bg: #ecfdf5;
-      --keep-bd: #10b981;
-      --keep-tx: #065f46;
-      --update-bg: #eff6ff;
-      --update-bd: #3b82f6;
-      --update-tx: #1e40af;
-      --delete-bg: #fef2f2;
-      --delete-bd: #ef4444;
-      --delete-tx: #991b1b;
-      --add-bg: #faf5ff;
-      --add-bd: #a855f7;
-      --add-tx: #6b21a8;
-      --warn-bg: #fffbeb;
-      --warn-bd: #f59e0b;
-      --warn-tx: #92400e;
-      --radius: 8px;
-    }
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI前提・メモリ棚卸し統合ツール v2</title>
+<style>
+:root{--bg:#f3f5f8;--s:#fff;--b:#d5dde6;--t:#1b2433;--m:#5f6d80;--p:#1f5fd6;--keep:#0f9d6e;--update:#2f6fe0;--delete:#d83b3b;--add:#8f46d6}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1420;--s:#18212f;--b:#2f3b4e;--t:#e4e9f1;--m:#93a0b4}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font:14px/1.55 -apple-system,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif;background:var(--bg);color:var(--t)}
+.w{max-width:1100px;margin:auto;display:flex;flex-direction:column;gap:14px}
+.c{background:var(--s);border:1px solid var(--b);border-radius:8px;padding:14px 16px}
+h1{font-size:1.2rem;margin:0}h2{font-size:1rem;margin:0 0 6px}
+.m{color:var(--m);font-size:.82rem;margin:2px 0 8px}
+textarea,input,select{width:100%;font:inherit;color:inherit;background:var(--s);border:1px solid var(--b);border-radius:6px;padding:6px 8px}
+textarea{min-height:150px;font:.82rem ui-monospace,Consolas,monospace}
+textarea.s{min-height:52px;font:inherit;font-size:.9rem;margin-top:4px}
+button{font:inherit;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--b);background:var(--s);color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--p);outline-offset:1px}
+button.p,button.on{background:var(--p);border-color:var(--p);color:#fff}
+.r{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}
+.keep{--c:var(--keep)}.update{--c:var(--update)}.delete{--c:var(--delete)}.add{--c:var(--add)}
+.bd{border:1px solid var(--c);color:var(--c);padding:2px 10px;border-radius:99px;font-weight:600;font-size:.8rem}
+.tb.on{background:var(--c);border-color:var(--c)}
+.it{border:1px solid var(--b);border-left:4px solid var(--c);border-radius:6px;padding:10px;margin-top:8px}
+.ch{margin:14px 0 0;font-weight:700;font-size:.85rem;color:var(--m)}
+.im{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+.im input{width:auto;min-width:220px;flex:1 1 220px;font-size:.8rem}
+.ab{padding:3px 9px;font-size:.78rem}.ab.sel{background:var(--c);border-color:var(--c);color:#fff}
+.tag{font-size:.7rem;padding:1px 6px;border-radius:4px;background:#fde9b8;color:#7a4b00;margin-left:4px}
+.tag.x{background:#fbd0d0;color:#8a1b1b}
+.em{padding:20px;text-align:center;color:var(--m);border:1px dashed var(--b);border-radius:6px;margin-top:8px}
+#warn{font-size:.82rem;color:var(--delete);margin-top:6px;min-height:1.2em}
+#tt{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--t);color:var(--bg);padding:8px 16px;border-radius:6px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#tt.on{opacity:1}
+</style></head><body><div class="w">
 
-    * {
-      box-sizing: border-box;
-    }
+<header class="c hd">
+ <div><h1>AI前提・メモリ棚卸し統合ツール v2</h1>
+ <p class="m" style="margin:0">棚卸し → 分割 → 仕分け → 反映指示／確定版の出力。作業内容は自動保存されます。</p></div>
+ <div class="r" style="margin:0"><span id="badges" class="r" style="margin:0"></span>
+ <button id="undoBtn">元に戻す</button><button id="expBtn">JSON保存</button>
+ <button id="impBtn">JSON読込</button><input type="file" id="impFile" accept=".json" hidden></div>
+</header>
 
-    body {
-      margin: 0;
-      padding: 20px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
+<section class="c">
+ <h2>STEP 1　AIに渡すプロンプト</h2>
+ <p class="m">1-A で現状を棚卸し、1-B で浅い出力を深掘り、1-C で足りない前提をAIからインタビューさせます。</p>
+ <div class="r" style="margin:0 0 8px">
+  <button class="pt on" data-pt="audit">1-A 初回棚卸し</button>
+  <button class="pt" data-pt="upgrade">1-B 深掘り</button>
+  <button class="pt" data-pt="interview">1-C 不足前提のインタビュー</button></div>
+ <div id="upW" hidden><label class="m">1-B：AIの初回出力を貼り付けると末尾に自動連結されます</label><textarea id="upIn" style="min-height:90px"></textarea></div>
+ <textarea id="p1" readonly></textarea>
+ <div class="r"><button class="p" id="cp1">コピー</button><button id="dl1">.txt保存</button></div>
+</section>
 
-    .container {
-      max-width: 1140px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
+<section class="c">
+ <h2>STEP 2　棚卸し結果の読み込み</h2>
+ <div class="g">
+  <div><label class="m">ファイル（.txt / .md）</label><input type="file" id="file" accept=".txt,.md"></div>
+  <div><label class="m">分割単位</label><select id="mode"><option value="bullet">箇条書き・行ごと（推奨）</option><option value="sentence">句点（。）ごと</option></select></div>
+  <div><label class="m">自動振り分け</label><select id="tri"><option value="smart">[削除候補]→削除　[要確認]→更新</option><option value="keep">すべて維持</option></select></div>
+ </div>
+ <textarea id="raw" style="margin-top:8px" placeholder="AIの棚卸し結果を貼り付け"></textarea>
+ <div class="r"><button class="p" id="parseBtn">読み込んで分割</button><button id="clrBtn">全消去</button></div>
+</section>
 
-    header.app-header {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
+<section class="c">
+ <h2>STEP 3　維持・更新・削除・追加の仕分け</h2>
+ <div class="r" style="margin:0 0 8px" id="tabs"></div>
+ <div id="bulk" class="r" style="margin:0 0 6px"><input id="q" placeholder="カテゴリ・本文・メモで絞り込み" style="flex:1 1 240px;max-width:360px">
+  <button data-bulk="keep">表示中を維持へ</button><button data-bulk="update">更新へ</button><button data-bulk="delete">削除へ</button></div>
+ <div id="addForm" hidden>
+  <div class="g"><div><label class="m">カテゴリ</label><select id="aCat"></select></div>
+  <div><label class="m">追加理由</label><input id="aWhy" placeholder="例：新PCへ移行したため"></div></div>
+  <textarea id="aTxt" class="s" placeholder="事実ベースで具体的に（1項目＝1事実）"></textarea>
+  <div class="r"><button class="p" id="aBtn">追加リストへ登録</button></div>
+ </div>
+ <div id="list"></div>
+</section>
 
-    header.app-header h1 {
-      margin: 0;
-      font-size: 1.25rem;
-    }
+<section class="c">
+ <h2>STEP 4　AIへの反映出力</h2>
+ <div class="g">
+  <div><label class="m">出力形式</label><select id="fmt"><option value="apply">反映指示（計画確認→反映→検証）</option><option value="final">確定版の前提文書（カスタム指示用）</option><option value="log">仕分けログ（保存用）</option></select></div>
+  <div><label class="m">対象AI</label><select id="ai"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option><option value="gemini">Gemini</option><option value="other">その他</option></select></div>
+  <div><label class="m">維持項目の扱い</label><select id="km"><option value="count">件数のみ（短くなる）</option><option value="none">含めない</option><option value="full">全件を列挙</option></select></div>
+ </div>
+ <div id="warn"></div>
+ <textarea id="out" style="min-height:240px;margin-top:6px" readonly></textarea>
+ <div class="r"><button class="p" id="cpO">コピー</button><button id="dlO">.txt保存</button><span class="m" id="cnt"></span></div>
+</section>
+</div><div id="tt"></div>
 
-    header.app-header p {
-      margin: 4px 0 0;
-      font-size: 0.875rem;
-      color: var(--muted);
-    }
-
-    .summary-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      font-size: 0.82rem;
-      font-weight: 600;
-    }
-
-    .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-    }
-    .badge.keep { background: var(--keep-bg); border-color: var(--keep-bd); color: var(--keep-tx); }
-    .badge.update { background: var(--update-bg); border-color: var(--update-bd); color: var(--update-tx); }
-    .badge.delete { background: var(--delete-bg); border-color: var(--delete-bd); color: var(--delete-tx); }
-    .badge.add { background: var(--add-bg); border-color: var(--add-bd); color: var(--add-tx); }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-    }
-
-    .step-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .step-title {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .step-pill {
-      background: var(--primary);
-      color: #fff;
-      font-size: 0.75rem;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-weight: 700;
-    }
-
-    .sub-tabs {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-
-    .sub-tab-btn {
-      padding: 6px 12px;
-      font-size: 0.84rem;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      cursor: pointer;
-    }
-
-    .sub-tab-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-    }
-
-    textarea, input[type="text"], select {
-      width: 100%;
-      font-family: inherit;
-      font-size: 0.9rem;
-      color: var(--text);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 10px;
-    }
-
-    textarea.mono-box {
-      min-height: 175px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
-      background: var(--surface-alt);
-    }
-
-    textarea.small-edit {
-      min-height: 68px;
-      margin-top: 6px;
-    }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-      align-items: center;
-    }
-
-    button {
-      font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 600;
-      padding: 7px 14px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
-    }
-
-    button:hover {
-      background: var(--surface-alt);
-    }
-
-    button.primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #ffffff;
-    }
-
-    button.primary:hover {
-      background: var(--primary-hover);
-    }
-
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 10px;
-      margin-bottom: 14px;
-    }
-
-    .tab-btn {
-      padding: 8px 16px;
-      border-radius: 6px;
-      font-size: 0.9rem;
-    }
-
-    .tab-btn.active[data-tab="keep"] {
-      background: var(--keep-bg);
-      border-color: var(--keep-bd);
-      color: var(--keep-tx);
-    }
-    .tab-btn.active[data-tab="update"] {
-      background: var(--update-bg);
-      border-color: var(--update-bd);
-      color: var(--update-tx);
-    }
-    .tab-btn.active[data-tab="delete"] {
-      background: var(--delete-bg);
-      border-color: var(--delete-bd);
-      color: var(--delete-tx);
-    }
-    .tab-btn.active[data-tab="add"] {
-      background: var(--add-bg);
-      border-color: var(--add-bd);
-      color: var(--add-tx);
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-
-    .toolbar .search-box {
-      flex: 1 1 240px;
-      max-width: 360px;
-    }
-
-    .item-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .item-card {
-      border: 1px solid var(--border);
-      border-left-width: 4px;
-      border-radius: 6px;
-      padding: 12px 14px;
-      background: var(--surface-alt);
-    }
-
-    .item-card.status-keep { border-left-color: var(--keep-bd); }
-    .item-card.status-update { border-left-color: var(--update-bd); }
-    .item-card.status-delete { border-left-color: var(--delete-bd); }
-    .item-card.status-add { border-left-color: var(--add-bd); }
-
-    .item-meta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .item-category {
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .flag-tag {
-      display: inline-block;
-      margin-left: 6px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      background: var(--warn-bg);
-      border: 1px solid var(--warn-bd);
-      color: var(--warn-tx);
-    }
-
-    .item-original {
-      font-size: 0.9rem;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .action-group {
-      display: inline-flex;
-      gap: 4px;
-    }
-
-    .action-btn {
-      padding: 4px 10px;
-      font-size: 0.78rem;
-    }
-
-    .action-btn.selected-keep { background: var(--keep-bg); border-color: var(--keep-bd); color: var(--keep-tx); }
-    .action-btn.selected-update { background: var(--update-bg); border-color: var(--update-bd); color: var(--update-tx); }
-    .action-btn.selected-delete { background: var(--delete-bg); border-color: var(--delete-bd); color: var(--delete-tx); }
-
-    .field-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .field-label {
-      display: block;
-      font-size: 0.8rem;
-      font-weight: 600;
-      margin-bottom: 4px;
-      color: var(--text);
-    }
-
-    .empty-msg {
-      padding: 24px;
-      text-align: center;
-      color: var(--muted);
-      border: 1px dashed var(--border);
-      border-radius: 6px;
-      font-size: 0.9rem;
-    }
-
-    .toast {
-      font-size: 0.82rem;
-      color: var(--keep-tx);
-      font-weight: 600;
-    }
-
-    .hint-text {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin: 0 0 8px;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <header class="app-header">
-      <div>
-        <h1>AI前提・メモリ棚卸し＆アップデート統合ツール</h1>
-        <p>STEP 1（棚卸しプロンプト出力）→ STEP 2（項目分割）→ STEP 3（維持・更新・削除・追加タブ仕分け＆反映指示生成）を一貫実行します。</p>
-      </div>
-      <div class="summary-badges" id="summaryBadges"></div>
-    </header>
-
-    <!-- STEP 1: 棚卸し用プロンプト出力 -->
-    <section class="card">
-      <div class="step-header">
-        <h2 class="step-title"><span class="step-pill">STEP 1</span> 棚卸し用プロンプト出力（AIへの質問用）</h2>
-        <span class="toast" id="step1Toast"></span>
-      </div>
-      <p class="hint-text">AIに現在の保持情報・前提知識をカテゴリ別に出力させるためのプロンプトです。出力が浅い場合は「レベル引き上げ用プロンプト」に切り替えて再実行してください。</p>
-
-      <div class="sub-tabs">
-        <button type="button" class="sub-tab-btn active" data-prompt-type="audit">1-A. 初回棚卸しプロンプト</button>
-        <button type="button" class="sub-tab-btn" data-prompt-type="upgrade">1-B. 粒度・網羅性レベル引き上げプロンプト</button>
-      </div>
-
-      <div id="upgradeSourceWrap" style="display:none; margin-bottom:10px;">
-        <label class="field-label" for="upgradeTargetInput">レベル引き上げ対象のAI初回出力（任意：貼り付けるとプロンプト末尾に自動連結します）</label>
-        <textarea id="upgradeTargetInput" class="mono-box" style="min-height:95px;" placeholder="AIから返ってきた初回棚卸し結果をここに貼り付けると、下のプロンプトに自動挿入されます..."></textarea>
-      </div>
-
-      <textarea id="step1PromptArea" class="mono-box" readonly></textarea>
-      <div class="btn-row">
-        <button type="button" class="primary" id="copyStep1Btn">STEP 1 プロンプトをコピー</button>
-        <button type="button" id="downloadStep1Btn">プロンプトを保存（.txt）</button>
-      </div>
-    </section>
-
-    <!-- STEP 2: 棚卸し結果の読み込み・分割 -->
-    <section class="card">
-      <div class="step-header">
-        <h2 class="step-title"><span class="step-pill">STEP 2</span> 棚卸し出力の読み込み・項目分割</h2>
-        <span class="toast" id="step2Toast"></span>
-      </div>
-      <div class="field-grid">
-        <div>
-          <label class="field-label" for="fileInput">テキスト／Markdownファイル（.txt, .md）から読み込み</label>
-          <input type="file" id="fileInput" accept=".txt,.md,text/plain,text/markdown" />
-        </div>
-        <div>
-          <label class="field-label" for="splitMode">分割単位</label>
-          <select id="splitMode">
-            <option value="bullet_or_line" selected>見出し・箇条書き項目ごとに分割（推奨）</option>
-            <option value="sentence">文節・句点（。）単位で細かく分割</option>
-            <option value="paragraph">空行区切りブロックごとに分割</option>
-          </select>
-        </div>
-        <div>
-          <label class="field-label" for="autoTriage">自動初期振り分け</label>
-          <select id="autoTriage">
-            <option value="smart" selected>[要確認]・[削除候補] を自動で「更新」タブへ振り分け</option>
-            <option value="all_keep">すべて「維持」タブへ初期配置</option>
-          </select>
-        </div>
-      </div>
-      <label class="field-label" for="rawInput">AIが出力した棚卸し結果テキスト</label>
-      <textarea id="rawInput" class="mono-box" placeholder="STEP 1のプロンプトをAIに実行して得られた棚卸し結果をここに貼り付けてください..."></textarea>
-      <div class="btn-row">
-        <button type="button" class="primary" id="parseBtn">読み込んで項目分割</button>
-        <button type="button" id="clearAllBtn">STEP 2〜3 をクリア</button>
-      </div>
-    </section>
-
-    <!-- STEP 3: 維持・更新・削除・追加の仕分け -->
-    <section class="card">
-      <div class="step-header">
-        <h2 class="step-title"><span class="step-pill">STEP 3</span> 維持・更新・削除・追加の仕分け＆反映プロンプト出力</h2>
-        <span class="toast" id="step3Toast"></span>
-      </div>
-
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="keep" id="tab-keep">維持 (0)</button>
-        <button type="button" class="tab-btn" data-tab="update" id="tab-update">更新 (0)</button>
-        <button type="button" class="tab-btn" data-tab="delete" id="tab-delete">削除 (0)</button>
-        <button type="button" class="tab-btn" data-tab="add" id="tab-add">追加 (0)</button>
-      </div>
-
-      <div id="panel-existing">
-        <div class="toolbar">
-          <input type="text" id="searchInput" class="search-box" placeholder="キーワードで絞り込み（カテゴリ・本文・更新メモ）..." />
-          <div class="btn-row" style="margin-top:0;">
-            <button type="button" id="moveAllToKeepBtn">表示中を「維持」へ</button>
-            <button type="button" id="moveAllToUpdateBtn">表示中を「更新」へ</button>
-            <button type="button" id="moveAllToDeleteBtn">表示中を「削除」へ</button>
-          </div>
-        </div>
-        <div class="item-list" id="existingItemList"></div>
-      </div>
-
-      <div id="panel-add" style="display:none;">
-        <div class="card" style="background: var(--surface-alt); margin-bottom: 14px;">
-          <h3 style="margin:0 0 10px; font-size:0.95rem;">新規追加項目の登録</h3>
-          <div class="field-grid">
-            <div>
-              <label class="field-label" for="addCategory">対象カテゴリ</label>
-              <select id="addCategory">
-                <option value="1. 基本方針・出力ルール">1. 基本方針・出力ルール</option>
-                <option value="2. 開発環境・ツール前提" selected>2. 開発環境・ツール前提</option>
-                <option value="3. プロジェクト・仕様・基準">3. プロジェクト・仕様・基準</option>
-                <option value="4. 訂正・変更・NG事項">4. 訂正・変更・NG事項</option>
-                <option value="5. 作業スタイル・嗜好">5. 作業スタイル・嗜好</option>
-                <option value="6. 一時的・検証中の情報（棚卸対象）">6. 一時的・検証中の情報（棚卸対象）</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="addReason">追加理由・背景</label>
-              <input type="text" id="addReason" placeholder="例：新PC環境への移行に伴う前提登録" />
-            </div>
-          </div>
-          <label class="field-label" for="addContent">追加する内容（事実ベース・具体的に）</label>
-          <textarea id="addContent" class="small-edit" placeholder="例：新自宅PC（P180 / MS-7E39）の実装RAMは 32.0 GB、ストレージは 7.80 TB、OSは Windows 11 Home 26H2 である。"></textarea>
-          <div class="btn-row">
-            <button type="button" class="primary" id="addItemBtn">「追加」リストへ登録</button>
-          </div>
-        </div>
-
-        <h3 style="margin:0 0 10px; font-size:0.95rem;">登録済みの追加項目一覧</h3>
-        <div class="item-list" id="addedItemList"></div>
-      </div>
-
-      <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);">
-        <label class="field-label" for="outputFormat">AI反映用出力形式</label>
-        <select id="outputFormat" style="max-width: 380px; margin-bottom: 10px;">
-          <option value="ai_prompt" selected>AI反映指示付きプロンプト（維持・更新・削除・追加）</option>
-          <option value="structured_log">構造化仕分けログ（保存・管理用）</option>
-        </select>
-        <textarea id="outputArea" class="mono-box" style="min-height: 220px;" readonly></textarea>
-        <div class="btn-row">
-          <button type="button" class="primary" id="copyOutputBtn">反映用プロンプトをコピー</button>
-          <button type="button" id="downloadOutputBtn">テキスト保存（.txt）</button>
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <script>
-    const AUDIT_PROMPT = `あなたが現在保持・参照している私のメモリ、カスタマイズ情報、および前提知識を棚卸しするため、以下のカテゴリ別に整理して出力してください。
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const CATS=['1. 基本方針・出力ルール','2. 開発環境・ツール前提','3. プロジェクト・仕様・基準','4. 訂正・変更・NG事項','5. 作業スタイル・嗜好','6. 一時的・検証中の情報（棚卸対象）'];
+const AIS={chatgpt:'ChatGPT（メモリ／カスタム指示）',claude:'Claude（メモリ／ユーザー設定）',gemini:'Gemini（保存した情報／Gems）',other:'汎用AI'};
+const LB={keep:'維持',update:'更新',delete:'削除',add:'追加'};
+const FMT=`【出力形式】
+- 見出しは「## 1. カテゴリ名」の形式。
+- 1行＝1事実の箇条書き（「- 」始まり）。入れ子の箇条書きと表は使わない。条件・例外は同じ行に「／」で続ける。`;
+const AUDIT=`あなたが現在保持・参照している私のメモリ、カスタム指示、前提知識を棚卸しします。カテゴリ別に整理して出力してください。
 
 【出力ルール】
-- 推測や創作を混ぜず、実際に保持・前提としている情報のみを記載してください。
-- 「〜など」「〜関連」「〜その他」といった曖昧な省略表現を避け、具体的なツール名・仕様・条件・制約・例外事項まで明示してください。
-- 該当する情報がないカテゴリは「（該当なし）」と明記してください。
-- 古い・一時的・矛盾の可能性がある項目には [要確認] または [削除候補] を付記し、理由も簡潔に添えてください。
-- 勝手にメモリ内容を変更・削除せず、まずは現状の一覧出力のみを行ってください。
+- 実際に保持している情報のみ記載。推測・創作は禁止。不明な点は「不明」と書く。
+- 「〜など」「〜関連」等の曖昧表現を避け、具体的なツール名・バージョン・条件・制約・例外まで書く。
+- 該当なしのカテゴリは「（該当なし）」。
+- 古い・一時的・矛盾の可能性がある項目は行末に [要確認]、不要と思われる項目は [削除候補] を付け、理由を添える。
+- APIキー・パスワード等の秘匿情報は伏せ字にする。
+- この時点ではメモリを変更・削除せず、一覧出力のみ行う。
 
-【出力対象カテゴリ】
-1. 基本方針・出力ルール
-2. 開発環境・ツール前提
-3. プロジェクト・仕様・基準
-4. 訂正・変更・NG事項
-5. 作業スタイル・嗜好
-6. 一時的・検証中の情報（棚卸対象）`;
+${FMT}
 
-    const UPGRADE_PROMPT_HEADER = `先ほど出力された棚卸し結果は要約が浅く、実務や開発の前提管理に使うには情報粒度・具体性・網羅性が不足しています。
-シニアコンサルタント兼エンジニアの視点で、以下の棚卸し結果のレベルを大幅に引き上げて再出力してください。
+【対象カテゴリ】
+${CATS.join('\n')}`;
+const UP=`先ほどの棚卸し結果は粒度・具体性・網羅性が不足しています。以下の結果を再出力してください。
 
-【レベル引き上げの要件】
-1. 抽象化・省略の解消：「〜など」「〜関連」などの曖昧表現を解きほぐし、具体的なツール名・仕様・条件・制約・例外事項を明示してください。
-2. 抜け漏れ・暗黙前提の補完：文脈や運用ルールに含まれているにもかかわらず漏れている重要な前提や訂正・NG事項を補完してください。
-3. 矛盾・陳腐化・重複の指摘：古い前提、矛盾する記述、一時的な作業記録を特定し、[要確認] または [削除候補] として理由付きで整理してください。
-4. そのまま見直し・更新に使える構造化：次の「維持／更新／削除」判断がしやすいよう、事実ベースで過不足なく箇条書き化してください。
+【要件】
+1. 「〜など」等の曖昧表現を、具体的なツール名・仕様・条件・例外に展開する。
+2. 保持している根拠がある前提・訂正・NG事項の漏れだけを補う。根拠がないものは推測で追加せず「不明」と明記する。
+3. 古い・矛盾・重複・一時的な記録を [要確認] または [削除候補] として理由付きで示す。
+4. 維持／更新／削除の判断にそのまま使える、事実ベースの箇条書きにする。
 
-【引き上げ対象の棚卸し出力】`;
+${FMT}
 
-    const state = {
-      promptType: 'audit',
-      activeTab: 'keep',
-      searchQuery: '',
-      items: [],       // { id, category, text, status: 'keep'|'update'|'delete', note, flag }
-      addedItems: []   // { id, category, text, note }
-    };
+【対象の棚卸し結果】`;
+const IV=`私のAI活用の前提を充実させたいので、あなたがインタビュアーになってください。
 
-    let seq = 1;
-    const nextId = () => `item_${seq++}`;
+1. すでに保持している情報は質問せず、不足している点だけを1回に3問まで質問する。
+2. 質問領域：役割・業務／使用環境（OS・ツール・バージョン）／出力の好み（形式・長さ・口調）／NG事項／進行中の案件／判断基準。
+3. 私の回答ごとに「追加候補」を1行1事実で整理して見せる。
+4. 私が「終了」と言ったら、カテゴリ別（## 見出し形式）で追加候補を一覧出力する。推測では埋めない。
 
-    const el = {
-      subTabButtons: Array.from(document.querySelectorAll('.sub-tab-btn')),
-      upgradeSourceWrap: document.getElementById('upgradeSourceWrap'),
-      upgradeTargetInput: document.getElementById('upgradeTargetInput'),
-      step1PromptArea: document.getElementById('step1PromptArea'),
-      copyStep1Btn: document.getElementById('copyStep1Btn'),
-      downloadStep1Btn: document.getElementById('downloadStep1Btn'),
-      step1Toast: document.getElementById('step1Toast'),
+カテゴリ：
+${CATS.join('\n')}`;
 
-      fileInput: document.getElementById('fileInput'),
-      splitMode: document.getElementById('splitMode'),
-      autoTriage: document.getElementById('autoTriage'),
-      rawInput: document.getElementById('rawInput'),
-      parseBtn: document.getElementById('parseBtn'),
-      clearAllBtn: document.getElementById('clearAllBtn'),
-      step2Toast: document.getElementById('step2Toast'),
+let S={items:[],tab:'keep',pt:'audit'},seq=1,undo=[],DUP={};
+const KEY='ai_mem_audit_v2';
+const SENS=/AIza[\w-]{20,}|sk-[\w-]{16,}|gh[pousr]_\w{20,}|[\w.+-]+@[\w-]+\.[\w.]+|(password|パスワード|token|トークン|secret|APIキー)\s*[:：=]/i;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const ord=c=>{const i=CATS.indexOf(c);return i<0?99:i};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({items:S.items,seq,raw:$('#raw').value}))}catch{}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){S.items=d.items||[];seq=d.seq||1;$('#raw').value=d.raw||''}}catch{}}
+function snap(){undo.push(JSON.stringify(S.items));if(undo.length>30)undo.shift()}
+let tm;function toast(m){const e=$('#tt');e.textContent=m;e.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>e.classList.remove('on'),2500)}
 
-      summaryBadges: document.getElementById('summaryBadges'),
-      tabButtons: Array.from(document.querySelectorAll('.tab-btn')),
-      panelExisting: document.getElementById('panel-existing'),
-      panelAdd: document.getElementById('panel-add'),
-      searchInput: document.getElementById('searchInput'),
-      existingItemList: document.getElementById('existingItemList'),
-      addedItemList: document.getElementById('addedItemList'),
-      addCategory: document.getElementById('addCategory'),
-      addReason: document.getElementById('addReason'),
-      addContent: document.getElementById('addContent'),
-      addItemBtn: document.getElementById('addItemBtn'),
-      moveAllToKeepBtn: document.getElementById('moveAllToKeepBtn'),
-      moveAllToUpdateBtn: document.getElementById('moveAllToUpdateBtn'),
-      moveAllToDeleteBtn: document.getElementById('moveAllToDeleteBtn'),
-      outputFormat: document.getElementById('outputFormat'),
-      outputArea: document.getElementById('outputArea'),
-      copyOutputBtn: document.getElementById('copyOutputBtn'),
-      downloadOutputBtn: document.getElementById('downloadOutputBtn'),
-      step3Toast: document.getElementById('step3Toast')
-    };
+/* ---- 分割 ---- */
+const flagOf=t=>/[\[［【(（]\s*削除候補/.test(t)?'削除候補':/[\[［【(（]\s*要確認/.test(t)?'要確認':'';
+function setFlag(it,tri){const f=flagOf(it.text);it.flag=f;if(tri==='smart')it.status=f==='削除候補'?'delete':f?'update':'keep'}
+function mk(cat,text,tri){const it={id:'i'+(seq++),category:cat,text,status:'keep',note:'',flag:''};setFlag(it,tri);return it}
+function parse(raw,mode,tri){
+ let cat='未分類',out=[],cur=null,curInd=0;
+ const known=c=>CATS.find(k=>c.includes(k.replace(/^\d+\.\s*/,'').slice(0,6)));
+ for(const L of raw.replace(/\r/g,'').split('\n')){
+  const line=L.trim();if(!line){cur=null;continue}
+  let m=line.match(/^#{1,6}\s+(.+)/)||line.match(/^\*\*(.+?)\*\*[:：]?$/);
+  if(!m){const n=line.match(/^\d+[.)．、]\s*(.{1,40})$/);if(n&&!/。/.test(n[1])&&known(n[1]))m=[0,line]}
+  if(m){cat=m[1].replace(/\*\*/g,'').trim();cur=null;continue}
+  if(/^[-*_]{3,}$/.test(line)||/^(?:[-*+・●]\s*)?（該当なし）$/.test(line)){cur=null;continue}
+  const ind=L.match(/^[\s\u3000]*/)[0].replace(/\t/g,'  ').length;
+  const b=line.match(/^(?:[-*+・●]|\d+[.)])\s+(.+)/);
+  if(b){
+   const body=b[1].replace(/\*\*/g,'').trim();
+   if(cur&&ind>curInd&&mode!=='sentence'){cur.text+='\n└ '+body;setFlag(cur,tri);continue}
+   const ps=mode==='sentence'?body.split(/(?<=。)/).map(s=>s.trim()).filter(Boolean):[body];
+   ps.forEach(p=>{cur=mk(cat,p,tri);out.push(cur)});curInd=ind;
+  }else if(cur&&mode!=='sentence'){cur.text+='\n'+line;setFlag(cur,tri)}
+  else{const ps=mode==='sentence'?line.split(/(?<=。)/).map(s=>s.trim()).filter(Boolean):[line];ps.forEach(p=>{cur=mk(cat,p,tri);out.push(cur)});curInd=ind}
+ }
+ return out;
+}
+function doParse(){
+ const raw=$('#raw').value;if(!raw.trim())return toast('棚卸し結果を入力してください');
+ if(S.items.length&&!confirm('現在の仕分け結果（'+S.items.length+'件）は上書きされます。続けますか？（「元に戻す」で復元可）'))return;
+ snap();const adds=S.items.filter(i=>i.status==='add');
+ S.items=[...parse(raw,$('#mode').value,$('#tri').value),...adds];
+ const u=S.items.filter(i=>i.status==='update').length,d=S.items.filter(i=>i.status==='delete').length;
+ S.tab=d?'delete':u?'update':'keep';renderAll();toast(`${S.items.length-adds.length}件に分割（削除候補${d}／要確認${u}を自動振り分け）`);
+}
 
-    function showToast(targetEl, msg) {
-      targetEl.textContent = msg;
-      setTimeout(() => {
-        if (targetEl.textContent === msg) {
-          targetEl.textContent = '';
-        }
-      }, 3000);
-    }
+/* ---- 重複検出 ---- */
+const bg=s=>{s=s.replace(/[\s、。,.，．・\-_()（）\[\]［］【】「」:：;；\/／└]/g,'');const o=new Set();for(let i=0;i<s.length-1;i++)o.add(s.substr(i,2));return o};
+function calcDup(){const b=S.items.map(i=>bg(i.text)),d={};
+ for(let i=0;i<b.length;i++){if(b[i].size<6)continue;for(let j=i+1;j<b.length;j++){if(b[j].size<6)continue;let n=0;b[i].forEach(x=>{if(b[j].has(x))n++});
+  if(n/(b[i].size+b[j].size-n)>.75){d[S.items[i].id]=1;d[S.items[j].id]=1}}}
+ DUP=d}
 
-    function renderStep1() {
-      el.subTabButtons.forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.promptType === state.promptType);
-      });
-      if (state.promptType === 'audit') {
-        el.upgradeSourceWrap.style.display = 'none';
-        el.step1PromptArea.value = AUDIT_PROMPT;
-      } else {
-        el.upgradeSourceWrap.style.display = 'block';
-        const pasted = el.upgradeTargetInput.value.trim();
-        el.step1PromptArea.value = pasted
-          ? `${UPGRADE_PROMPT_HEADER}\n${pasted}`
-          : `${UPGRADE_PROMPT_HEADER}\n（ここにAIの初回棚卸し出力を貼り付けてください）`;
-      }
-    }
+/* ---- 描画 ---- */
+function visible(){const q=$('#q').value.trim().toLowerCase();
+ return S.items.filter(i=>i.status===S.tab&&(!q||(i.category+i.text+i.note).toLowerCase().includes(q)))}
+function card(it){
+ const tags=(it.flag?`<span class="tag">${it.flag}</span>`:'')+(SENS.test(it.text)?'<span class="tag x">機密？</span>':'')+(DUP[it.id]?'<span class="tag">重複？</span>':'');
+ const acts=it.status==='add'?`<button class="ab" data-rm="${it.id}">この項目を削除</button>`:
+  ['keep','update','delete'].map(k=>`<button class="ab ${k} ${it.status===k?'sel':''}" data-st="${k}" data-id="${it.id}">${LB[k]}</button>`).join('')+(it.text.includes('\n')?`<button class="ab" data-split="${it.id}">改行で分割</button>`:'');
+ const note=it.status==='update'?`<label class="m">更新後の文面（このまま新しい項目になります）</label><textarea class="s" data-note="${it.id}">${esc(it.note)}</textarea>`:
+  it.status==='delete'?`<input data-note="${it.id}" value="${esc(it.note)}" placeholder="削除理由（任意）" style="margin-top:6px">`:
+  it.status==='add'?`<input data-note="${it.id}" value="${esc(it.note)}" placeholder="追加理由（任意）" style="margin-top:6px">`:'';
+ return `<div class="it ${it.status}"><div class="im"><input list="catl" data-cat="${it.id}" value="${esc(it.category)}" aria-label="カテゴリ"><span>${tags}</span><span class="r" style="margin:0">${acts}</span></div>
+ <textarea class="s" data-txt="${it.id}" aria-label="本文">${esc(it.text)}</textarea>${note}</div>`}
+function renderList(){
+ let a=visible().sort((x,y)=>ord(x.category)-ord(y.category));
+ if(!a.length){$('#list').innerHTML='<div class="em">このタブに項目はありません。</div>';return}
+ let last=null;$('#list').innerHTML=a.map(i=>{const h=i.category!==last?`<div class="ch">${esc(i.category)}</div>`:'';last=i.category;return h+card(i)}).join('');
+ $$('#list textarea.s').forEach(t=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,260)+'px'})}
+function renderAll(){
+ const c=k=>S.items.filter(i=>i.status===k).length;
+ calcDup();
+ $('#badges').innerHTML=Object.keys(LB).map(k=>`<span class="bd ${k}">${LB[k]} ${c(k)}</span>`).join('');
+ $('#tabs').innerHTML=Object.keys(LB).map(k=>`<button class="tb ${k} ${S.tab===k?'on':''}" data-tab="${k}">${LB[k]} (${c(k)})</button>`).join('');
+ $('#addForm').hidden=S.tab!=='add';$('#bulk').hidden=S.tab==='add';
+ renderList();renderOut();save();
+}
 
-    function detectFlagAndStatus(text, autoTriageMode) {
-      let flag = '';
-      if (text.includes('[削除候補')) flag = '削除候補';
-      else if (text.includes('[要確認')) flag = '要確認';
+/* ---- 出力 ---- */
+function buildOut(){
+ const f=$('#fmt').value,km=$('#km').value,ai=AIS[$('#ai').value];
+ const by=k=>S.items.filter(i=>i.status===k),K=by('keep'),U=by('update'),D=by('delete'),A=by('add');
+ const one=t=>t.replace(/\n/g,' ');
+ if(f==='final'){
+  const rows=[...K,...U.map(i=>({...i,text:i.note.trim()||i.text})),...A];
+  const cats=[...new Set(rows.map(i=>i.category))].sort((a,b)=>ord(a)-ord(b));
+  return ['# AIへの前提（確定版）','※ カスタム指示・プロジェクト指示・メモリへ貼り付けて使えます。','',...cats.flatMap(c=>['## '+c,...rows.filter(i=>i.category===c).map(i=>'- '+one(i.text)),''])].join('\n').trim();
+ }
+ const sec=(h,a,fn)=>[`### ${h}`,...(a.length?a.map(fn):['- （該当なし）']),''];
+ const L=[];
+ if(f==='apply')L.push(`対象：${ai}`,'以下の仕分け結果に基づき、保持しているメモリ・前提知識を更新してください。','',
+  '【手順】','1. 実行前に、[削除][更新][追加]ごとの変更計画（対象・内容・懸念点）を提示し、私の「OK」を待つ。','2. OK後に反映する。曖昧・競合する項目は推測せず質問する。',
+  '3. 反映後、最新の一覧をカテゴリ別に出力し、変更点を差分（＋／－）で示す。反映できなかった項目は理由付きで列挙する。',
+  '4. メモリ機能で扱えない項目は、カスタム指示／プロジェクト指示に貼る文面として別途提示する。','',
+  '【ルール】[維持]には触れない。事実のみ記録し、推測で追加しない。APIキー・パスワード等の秘匿情報は保存しない。','');
+ else L.push('【棚卸し仕分けログ】'+new Date().toISOString().slice(0,10),'');
+ if(km==='full')L.push(...sec('維持',K,i=>`- (${i.category}) ${one(i.text)}`));
+ else if(km==='count')L.push(`### [維持] ${K.length}件（変更不要・出力省略）`,'');
+ L.push(...sec('更新',U,i=>`- (${i.category}) 元: ${one(i.text)} -> 更新後: ${i.note.trim()?one(i.note):'（要記入）'}`));
+ L.push(...sec('削除',D,i=>`- (${i.category}) ${one(i.text)}${i.note.trim()?' / 理由: '+one(i.note):''}`));
+ L.push(...sec('追加',A,i=>`- (${i.category}) ${one(i.text)}${i.note.trim()?' / 理由: '+one(i.note):''}`));
+ return L.join('\n').trim();
+}
+function renderOut(){
+ const o=buildOut();$('#out').value=o;$('#cnt').textContent=o.length+'文字';
+ const w=[],u=S.items.filter(i=>i.status==='update'&&!i.note.trim()).length,
+ sx=S.items.filter(i=>i.status!=='delete'&&SENS.test(i.text+i.note)).length,dp=Object.keys(DUP).length;
+ if(u)w.push(`更新後の文面が未記入：${u}件`);if(sx)w.push(`機密情報の可能性：${sx}件（送信前に確認）`);if(dp)w.push(`重複の可能性：${dp}件`);
+ $('#warn').textContent=w.length?'⚠ '+w.join('　'):'';
+}
 
-      let status = 'keep';
-      if (autoTriageMode === 'smart' && flag) {
-        status = 'update';
-      }
-      return { flag, status };
-    }
+/* ---- STEP1 ---- */
+function renderS1(){
+ $$('.pt').forEach(b=>b.classList.toggle('on',b.dataset.pt===S.pt));$('#upW').hidden=S.pt!=='upgrade';
+ const t=$('#upIn').value.trim();
+ $('#p1').value=S.pt==='audit'?AUDIT:S.pt==='interview'?IV:UP+'\n'+(t||'（ここにAIの初回出力を貼り付け）');
+}
+async function copy(ta,msg){try{await navigator.clipboard.writeText(ta.value)}catch{ta.select();document.execCommand('copy')}toast(msg)}
+function dl(txt,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast(name+' を保存')}
+const day=()=>new Date().toISOString().slice(0,10);
 
-    function parseText(raw, mode, autoTriageMode) {
-      const normalized = raw.replace(/\r\n/g, '\n');
-      const lines = normalized.split('\n');
-      let currentCategory = '未分類';
-      const parsed = [];
+/* ---- イベント ---- */
+$$('.pt').forEach(b=>b.onclick=()=>{S.pt=b.dataset.pt;renderS1()});
+$('#upIn').oninput=renderS1;
+$('#cp1').onclick=()=>copy($('#p1'),'プロンプトをコピーしました');
+$('#dl1').onclick=()=>dl($('#p1').value,`step1_${S.pt}_${day()}.txt`);
+$('#parseBtn').onclick=doParse;
+$('#clrBtn').onclick=()=>{if(!confirm('入力と仕分け結果をすべて消去します。よろしいですか？（「元に戻す」で復元可）'))return;snap();S.items=[];$('#raw').value='';renderAll()};
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#raw').value=r.result;doParse()};r.readAsText(f,'UTF-8')};
+$('#undoBtn').onclick=()=>{if(!undo.length)return toast('戻せる操作がありません');S.items=JSON.parse(undo.pop());renderAll();toast('元に戻しました')};
+$('#expBtn').onclick=()=>dl(JSON.stringify({v:2,items:S.items,seq},null,1),`memory_audit_${day()}.json`);
+$('#impBtn').onclick=()=>$('#impFile').click();
+$('#impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.items))throw 0;snap();S.items=d.items;seq=Math.max(seq,d.seq||1);renderAll();toast('読み込みました')}catch{toast('JSONを読み込めませんでした')}};r.readAsText(f)};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){S.tab=b.dataset.tab;renderAll()}};
+$('#q').oninput=renderList;
+$('#bulk').onclick=e=>{const b=e.target.closest('[data-bulk]');if(!b)return;const v=visible();snap();v.forEach(i=>i.status=b.dataset.bulk);renderAll();toast(`${v.length}件を「${LB[b.dataset.bulk]}」へ移動`)};
+$('#list').onclick=e=>{
+ const s=e.target.closest('[data-st]'),r=e.target.closest('[data-rm]'),p=e.target.closest('[data-split]');
+ if(s){snap();S.items.find(i=>i.id===s.dataset.id).status=s.dataset.st;renderAll()}
+ else if(r){snap();S.items=S.items.filter(i=>i.id!==r.dataset.rm);renderAll()}
+ else if(p){snap();const i=S.items.findIndex(x=>x.id===p.dataset.split),it=S.items[i];
+  const parts=it.text.split('\n').map(x=>x.replace(/^└\s*/,'').trim()).filter(Boolean);
+  S.items.splice(i,1,...parts.map(t=>({...it,id:'i'+(seq++),text:t,flag:flagOf(t)})));renderAll()}};
+$('#list').oninput=e=>{const d=e.target.dataset,f=(k,fn)=>{const it=S.items.find(i=>i.id===d[k]);if(it){fn(it);renderOut();save()}};
+ if(d.txt)f('txt',i=>i.text=e.target.value);else if(d.note)f('note',i=>i.note=e.target.value);else if(d.cat)f('cat',i=>i.category=e.target.value)};
+$('#aBtn').onclick=()=>{const t=$('#aTxt').value.trim();if(!t)return toast('追加する内容を入力してください');
+ snap();S.items.push({id:'i'+(seq++),category:$('#aCat').value,text:t,status:'add',note:$('#aWhy').value.trim(),flag:''});$('#aTxt').value='';$('#aWhy').value='';renderAll();toast('追加リストに登録しました')};
+['#fmt','#ai','#km'].forEach(s=>$(s).onchange=renderOut);
+$('#cpO').onclick=()=>{if(/機密/.test($('#warn').textContent)&&!confirm('機密情報の可能性がある項目が含まれています。コピーしますか？'))return;copy($('#out'),'コピーしました')};
+$('#dlO').onclick=()=>dl($('#out').value,`memory_update_${$('#fmt').value}_${day()}.txt`);
 
-      const pushEntry = (cat, body) => {
-        const clean = body.trim();
-        if (!clean || clean === '（該当なし）') return;
-        const { flag, status } = detectFlagAndStatus(clean, autoTriageMode);
-        parsed.push({
-          id: nextId(),
-          category: cat,
-          text: clean,
-          status,
-          note: '',
-          flag
-        });
-      };
-
-      if (mode === 'paragraph') {
-        const blocks = normalized.split(/\n\s*\n+/);
-        for (const block of blocks) {
-          const trimmed = block.trim();
-          if (!trimmed) continue;
-          const headingMatch = trimmed.match(/^#{1,6}\s+(.+)/);
-          if (headingMatch && trimmed.split('\n').length === 1) {
-            currentCategory = headingMatch[1].trim();
-            continue;
-          }
-          pushEntry(currentCategory, trimmed);
-        }
-        return parsed;
-      }
-
-      if (mode === 'sentence') {
-        for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line) continue;
-          const headingMatch = line.match(/^#{1,6}\s+(.+)/);
-          if (headingMatch) {
-            currentCategory = headingMatch[1].trim();
-            continue;
-          }
-          const stripped = line.replace(/^(?:[-*+・]|\d+[.)])\s+/, '');
-          const sentences = stripped.split(/(?<=。)/).map(s => s.trim()).filter(Boolean);
-          for (const s of sentences) {
-            pushEntry(currentCategory, s);
-          }
-        }
-        return parsed;
-      }
-
-      // bullet_or_line
-      let activeItem = null;
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) {
-          activeItem = null;
-          continue;
-        }
-        const headingMatch = line.match(/^#{1,6}\s+(.+)/);
-        if (headingMatch) {
-          currentCategory = headingMatch[1].trim();
-          activeItem = null;
-          continue;
-        }
-        const bulletMatch = line.match(/^(?:[-*+・]|\d+[.)])\s+(.+)/);
-        if (bulletMatch) {
-          const body = bulletMatch[1].trim();
-          if (!body || body === '（該当なし）') {
-            activeItem = null;
-            continue;
-          }
-          const { flag, status } = detectFlagAndStatus(body, autoTriageMode);
-          activeItem = {
-            id: nextId(),
-            category: currentCategory,
-            text: body,
-            status,
-            note: '',
-            flag
-          };
-          parsed.push(activeItem);
-        } else if (activeItem) {
-          activeItem.text += '\n' + line;
-          const recheck = detectFlagAndStatus(activeItem.text, autoTriageMode);
-          activeItem.flag = recheck.flag;
-          activeItem.status = recheck.status;
-        } else {
-          if (line === '（該当なし）') continue;
-          const { flag, status } = detectFlagAndStatus(line, autoTriageMode);
-          activeItem = {
-            id: nextId(),
-            category: currentCategory,
-            text: line,
-            status,
-            note: '',
-            flag
-          };
-          parsed.push(activeItem);
-        }
-      }
-      return parsed;
-    }
-
-    function getFilteredExistingItems() {
-      const q = state.searchQuery.trim().toLowerCase();
-      return state.items.filter(item => {
-        if (item.status !== state.activeTab) return false;
-        if (!q) return true;
-        return (
-          item.category.toLowerCase().includes(q) ||
-          item.text.toLowerCase().includes(q) ||
-          item.note.toLowerCase().includes(q)
-        );
-      });
-    }
-
-    function escapeHtml(str) {
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function renderAll() {
-      const keepCount = state.items.filter(i => i.status === 'keep').length;
-      const updateCount = state.items.filter(i => i.status === 'update').length;
-      const deleteCount = state.items.filter(i => i.status === 'delete').length;
-      const addCount = state.addedItems.length;
-
-      el.summaryBadges.innerHTML = `
-        <span class="badge keep">維持: ${keepCount}</span>
-        <span class="badge update">更新: ${updateCount}</span>
-        <span class="badge delete">削除: ${deleteCount}</span>
-        <span class="badge add">追加: ${addCount}</span>
-      `;
-
-      document.getElementById('tab-keep').textContent = `維持 (${keepCount})`;
-      document.getElementById('tab-update').textContent = `更新 (${updateCount})`;
-      document.getElementById('tab-delete').textContent = `削除 (${deleteCount})`;
-      document.getElementById('tab-add').textContent = `追加 (${addCount})`;
-
-      el.tabButtons.forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
-      });
-
-      const isAddTab = state.activeTab === 'add';
-      el.panelExisting.style.display = isAddTab ? 'none' : 'block';
-      el.panelAdd.style.display = isAddTab ? 'block' : 'none';
-
-      if (!isAddTab) {
-        renderExistingList();
-      } else {
-        renderAddedList();
-      }
-
-      renderOutput();
-    }
-
-    function renderExistingList() {
-      const list = getFilteredExistingItems();
-      if (list.length === 0) {
-        el.existingItemList.innerHTML = `<div class="empty-msg">このタブに該当する項目はありません。</div>`;
-        return;
-      }
-
-      el.existingItemList.innerHTML = list.map(item => {
-        const flagBadge = item.flag ? `<span class="flag-tag">${escapeHtml(item.flag)}</span>` : '';
-        const extraInput =
-          item.status === 'update'
-            ? `<label class="field-label" style="margin-top:8px;">更新後の内容・変更指示</label>
-               <textarea class="small-edit" data-note-id="${item.id}" placeholder="更新後の文面や修正指示を入力してください...">${escapeHtml(item.note)}</textarea>`
-            : item.status === 'delete'
-            ? `<label class="field-label" style="margin-top:8px;">削除理由（任意）</label>
-               <input type="text" data-note-id="${item.id}" value="${escapeHtml(item.note)}" placeholder="例：新PC環境へ移行済みのため破棄" />`
-            : '';
-
-        return `
-          <div class="item-card status-${item.status}">
-            <div class="item-meta">
-              <span class="item-category">${escapeHtml(item.category)}${flagBadge}</span>
-              <div class="action-group">
-                <button type="button" class="action-btn ${item.status === 'keep' ? 'selected-keep' : ''}" data-set-status="keep" data-id="${item.id}">維持</button>
-                <button type="button" class="action-btn ${item.status === 'update' ? 'selected-update' : ''}" data-set-status="update" data-id="${item.id}">更新</button>
-                <button type="button" class="action-btn ${item.status === 'delete' ? 'selected-delete' : ''}" data-set-status="delete" data-id="${item.id}">削除</button>
-              </div>
-            </div>
-            <div class="item-original">${escapeHtml(item.text)}</div>
-            ${extraInput}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderAddedList() {
-      if (state.addedItems.length === 0) {
-        el.addedItemList.innerHTML = `<div class="empty-msg">追加された項目はまだありません。上のフォームから登録してください。</div>`;
-        return;
-      }
-
-      el.addedItemList.innerHTML = state.addedItems.map((item, idx) => `
-        <div class="item-card status-add">
-          <div class="item-meta">
-            <span class="item-category">${escapeHtml(item.category)}（追加 #${idx + 1}）</span>
-            <button type="button" class="action-btn" data-remove-added="${item.id}">削除</button>
-          </div>
-          <div class="item-original">${escapeHtml(item.text)}</div>
-          ${item.note ? `<div style="margin-top:6px;font-size:0.8rem;color:var(--muted);">理由: ${escapeHtml(item.note)}</div>` : ''}
-        </div>
-      `).join('');
-    }
-
-    function buildOutputText() {
-      const keepItems = state.items.filter(i => i.status === 'keep');
-      const updateItems = state.items.filter(i => i.status === 'update');
-      const deleteItems = state.items.filter(i => i.status === 'delete');
-      const addItems = state.addedItems;
-      const fmt = el.outputFormat.value;
-
-      const lines = [];
-      if (fmt === 'ai_prompt') {
-        lines.push('以下の棚卸し仕分け結果（維持・更新・削除・追加）に基づき、保持しているメモリ・前提知識・運用ルールを更新・反映してください。');
-        lines.push('反映後は、更新済みの最新一覧をカテゴリ別に出力してください。');
-        lines.push('');
-      } else {
-        lines.push('【棚卸し仕分け結果ログ】');
-        lines.push('');
-      }
-
-      lines.push('### [維持]（そのまま保持する項目）');
-      if (keepItems.length === 0) {
-        lines.push('- （該当なし）');
-      } else {
-        keepItems.forEach(i => lines.push(`- (${i.category}) ${i.text.replace(/\n/g, ' ')}`));
-      }
-      lines.push('');
-
-      lines.push('### [更新]（内容を書き換える項目）');
-      if (updateItems.length === 0) {
-        lines.push('- （該当なし）');
-      } else {
-        updateItems.forEach(i => {
-          const detail = i.note.trim() ? ` -> 更新後: ${i.note.trim().replace(/\n/g, ' ')}` : ' -> 更新後: （要記入）';
-          lines.push(`- (${i.category}) 元: ${i.text.replace(/\n/g, ' ')}${detail}`);
-        });
-      }
-      lines.push('');
-
-      lines.push('### [削除]（前提から破棄する項目）');
-      if (deleteItems.length === 0) {
-        lines.push('- （該当なし）');
-      } else {
-        deleteItems.forEach(i => {
-          const reason = i.note.trim() ? ` / 理由: ${i.note.trim().replace(/\n/g, ' ')}` : '';
-          lines.push(`- (${i.category}) ${i.text.replace(/\n/g, ' ')}${reason}`);
-        });
-      }
-      lines.push('');
-
-      lines.push('### [追加]（新規に登録する項目）');
-      if (addItems.length === 0) {
-        lines.push('- （該当なし）');
-      } else {
-        addItems.forEach(i => {
-          const reason = i.note.trim() ? ` / 理由: ${i.note.trim().replace(/\n/g, ' ')}` : '';
-          lines.push(`- (${i.category}) ${i.text.replace(/\n/g, ' ')}${reason}`);
-        });
-      }
-
-      return lines.join('\n');
-    }
-
-    function renderOutput() {
-      el.outputArea.value = buildOutputText();
-    }
-
-    async function copyTextWithFallback(textareaEl, toastEl, msg) {
-      try {
-        await navigator.clipboard.writeText(textareaEl.value);
-        showToast(toastEl, msg);
-      } catch {
-        textareaEl.select();
-        document.execCommand('copy');
-        showToast(toastEl, msg);
-      }
-    }
-
-    function downloadTextFile(content, filename, toastEl) {
-      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(toastEl, `${filename} を保存しました。`);
-    }
-
-    // STEP 1 イベント
-    el.subTabButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.promptType = btn.dataset.promptType;
-        renderStep1();
-      });
-    });
-
-    el.upgradeTargetInput.addEventListener('input', renderStep1);
-
-    el.copyStep1Btn.addEventListener('click', () => {
-      copyTextWithFallback(el.step1PromptArea, el.step1Toast, 'STEP 1 プロンプトをコピーしました。');
-    });
-
-    el.downloadStep1Btn.addEventListener('click', () => {
-      const name = state.promptType === 'audit' ? 'step1_audit_prompt.txt' : 'step1_upgrade_prompt.txt';
-      downloadTextFile(el.step1PromptArea.value, name, el.step1Toast);
-    });
-
-    // STEP 2 イベント
-    el.parseBtn.addEventListener('click', () => {
-      const raw = el.rawInput.value;
-      if (!raw.trim()) {
-        showToast(el.step2Toast, '棚卸し結果テキストを入力してください。');
-        return;
-      }
-      state.items = parseText(raw, el.splitMode.value, el.autoTriage.value);
-      const updateCount = state.items.filter(i => i.status === 'update').length;
-      state.activeTab = updateCount > 0 ? 'update' : 'keep';
-      renderAll();
-      showToast(el.step2Toast, `${state.items.length} 件に分割しました（要確認・削除候補 ${updateCount} 件を「更新」へ自動配置）。`);
-    });
-
-    el.clearAllBtn.addEventListener('click', () => {
-      el.rawInput.value = '';
-      state.items = [];
-      state.addedItems = [];
-      state.searchQuery = '';
-      el.searchInput.value = '';
-      renderAll();
-      showToast(el.step2Toast, 'STEP 2〜3 のデータをクリアしました。');
-    });
-
-    el.fileInput.addEventListener('change', e => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        el.rawInput.value = String(ev.target.result || '');
-        state.items = parseText(el.rawInput.value, el.splitMode.value, el.autoTriage.value);
-        const updateCount = state.items.filter(i => i.status === 'update').length;
-        state.activeTab = updateCount > 0 ? 'update' : 'keep';
-        renderAll();
-        showToast(el.step2Toast, `「${file.name}」を読み込みました（${state.items.length} 件）。`);
-      };
-      reader.readAsText(file, 'UTF-8');
-    });
-
-    // STEP 3 イベント
-    el.tabButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.activeTab = btn.dataset.tab;
-        renderAll();
-      });
-    });
-
-    el.searchInput.addEventListener('input', e => {
-      state.searchQuery = e.target.value;
-      renderExistingList();
-    });
-
-    el.existingItemList.addEventListener('click', e => {
-      const btn = e.target.closest('button[data-set-status]');
-      if (!btn) return;
-      const target = state.items.find(i => i.id === btn.dataset.id);
-      if (!target) return;
-      target.status = btn.dataset.setStatus;
-      renderAll();
-    });
-
-    el.existingItemList.addEventListener('input', e => {
-      const noteId = e.target.dataset.noteId;
-      if (!noteId) return;
-      const target = state.items.find(i => i.id === noteId);
-      if (!target) return;
-      target.note = e.target.value;
-      renderOutput();
-    });
-
-    function bulkMoveVisible(newStatus) {
-      const visible = getFilteredExistingItems();
-      visible.forEach(item => { item.status = newStatus; });
-      renderAll();
-      const label = newStatus === 'keep' ? '維持' : newStatus === 'update' ? '更新' : '削除';
-      showToast(el.step3Toast, `${visible.length} 件を「${label}」へ移動しました。`);
-    }
-
-    el.moveAllToKeepBtn.addEventListener('click', () => bulkMoveVisible('keep'));
-    el.moveAllToUpdateBtn.addEventListener('click', () => bulkMoveVisible('update'));
-    el.moveAllToDeleteBtn.addEventListener('click', () => bulkMoveVisible('delete'));
-
-    el.addItemBtn.addEventListener('click', () => {
-      const text = el.addContent.value.trim();
-      if (!text) {
-        showToast(el.step3Toast, '追加する内容を入力してください。');
-        return;
-      }
-      state.addedItems.push({
-        id: nextId(),
-        category: el.addCategory.value,
-        text,
-        note: el.addReason.value.trim()
-      });
-      el.addContent.value = '';
-      el.addReason.value = '';
-      renderAll();
-      showToast(el.step3Toast, '「追加」リストに登録しました。');
-    });
-
-    el.addedItemList.addEventListener('click', e => {
-      const btn = e.target.closest('button[data-remove-added]');
-      if (!btn) return;
-      state.addedItems = state.addedItems.filter(i => i.id !== btn.dataset.removeAdded);
-      renderAll();
-    });
-
-    el.outputFormat.addEventListener('change', renderOutput);
-
-    el.copyOutputBtn.addEventListener('click', () => {
-      copyTextWithFallback(el.outputArea, el.step3Toast, '反映用プロンプトをクリップボードにコピーしました。');
-    });
-
-    el.downloadOutputBtn.addEventListener('click', () => {
-      downloadTextFile(el.outputArea.value, 'step3_update_prompt.txt', el.step3Toast);
-    });
-
-    // 初期描画
-    renderStep1();
-    renderAll();
-  </script>
-</body>
-</html>
+/* ---- 初期化 ---- */
+document.body.insertAdjacentHTML('beforeend',`<datalist id="catl">${CATS.map(c=>`<option value="${c}">`).join('')}</datalist>`);
+$('#aCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+load();renderS1();renderAll();
+</script></body></html>
